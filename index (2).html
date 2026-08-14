@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conciliação de pagamentos · SECOM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --paper:#FBFBF9; --panel:#FFFFFF; --ink:#1B2A2F; --muted:#5C6B6F;
+    --line:#E5E4DE; --line-strong:#D2D1C8;
+    --brand:#0F5C4A; --brand-soft:#E3F0EB;
+    --paid:#1B7A4B; --paid-bg:#E6F2EA;
+    --pend:#9A6A12; --pend-bg:#FBF0DA;
+    --alert:#B23A3A; --alert-bg:#F8E7E5;
+    --neutral:#5C6B6F; --neutral-bg:#EFEEE8;
+    --radius:12px;
+  }
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:var(--paper);color:var(--ink);font-family:"Libre Franklin",system-ui,sans-serif;font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+  .wrap{max-width:1240px;margin:0 auto;padding:28px 24px 64px}
+  header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:18px}
+  .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);font-weight:600;margin:0 0 6px}
+  h1{font-size:30px;line-height:1.15;font-weight:700;margin:0;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:6px 0 0;max-width:56ch}
+  .updated{font-size:13px;color:var(--muted);text-align:right} .updated b{color:var(--ink);font-weight:600}
+  .notice{display:flex;gap:10px;background:#FBF0DA;border:1px solid #E8D08A;border-radius:var(--radius);padding:12px 15px;margin:18px 0 0;font-size:13px;line-height:1.55;color:#5B4711}
+  .notice b{color:#3F3108} .notice svg{flex:0 0 auto;width:18px;height:18px;stroke:#9A6A12;margin-top:1px}
+  .tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:22px 0}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:15px 16px}
+  .tile .k{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:7px;font-weight:600;line-height:1.3}
+  .tile .v{font-size:30px;font-weight:700;font-family:"IBM Plex Mono",monospace;margin-top:6px;letter-spacing:-.02em}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 auto}
+  .dot.paid{background:var(--paid)} .dot.pend{background:var(--pend)} .dot.alert{background:var(--alert)} .dot.total{background:var(--brand)} .dot.val{background:var(--ink)}
+  .controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0 14px}
+  .search{flex:1;min-width:240px;position:relative}
+  .search input{width:100%;font-family:inherit;font-size:15px;padding:11px 14px 11px 40px;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--panel);color:var(--ink)}
+  .search input:focus-visible{outline:3px solid var(--brand-soft);border-color:var(--brand)}
+  .search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:17px;height:17px;stroke:var(--muted)}
+  select{font-family:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--panel);color:var(--ink);cursor:pointer}
+  select:focus-visible{outline:3px solid var(--brand-soft);border-color:var(--brand)}
+  .seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--radius);overflow:hidden;background:var(--panel);flex-wrap:wrap}
+  .seg button{font-family:inherit;font-size:13px;font-weight:500;padding:10px 13px;border:0;background:transparent;color:var(--muted);cursor:pointer;border-left:1px solid var(--line)}
+  .seg button:first-child{border-left:0}
+  .seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+  .seg button:focus-visible{outline:3px solid var(--brand-soft);outline-offset:-3px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .tablescroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  thead th{position:sticky;top:0;background:#F3F2EC;text-align:left;font-weight:600;color:var(--ink);padding:12px 14px;border-bottom:1px solid var(--line-strong);white-space:nowrap;cursor:pointer;user-select:none}
+  thead th .arrow{color:var(--muted);font-size:11px;margin-left:4px}
+  tbody td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:#FAFAF7}
+  td.code{font-family:"IBM Plex Mono",monospace;font-size:13px;white-space:nowrap}
+  td.num{font-family:"IBM Plex Mono",monospace;text-align:right;white-space:nowrap}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+  .pill.paid{color:var(--paid);background:var(--paid-bg)} .pill.pend{color:var(--pend);background:var(--pend-bg)}
+  .pill.alert{color:var(--alert);background:var(--alert-bg)} .pill.neutral{color:var(--neutral);background:var(--neutral-bg)}
+  .empty{padding:56px 24px;text-align:center}
+  .drop{border:2px dashed var(--line-strong);border-radius:var(--radius);padding:40px 24px;max-width:560px;margin:0 auto}
+  .drop h3{margin:0 0 6px;font-size:18px} .drop p{margin:0 0 16px;color:var(--muted)}
+  .count-note{font-size:13px;color:var(--muted);margin:0 0 10px}
+  .foot{margin-top:22px;font-size:12.5px;color:var(--muted);line-height:1.6} .foot b{color:var(--ink);font-weight:600}
+  button.load{font-family:inherit;font-size:14px;font-weight:600;color:#fff;background:var(--brand);border:0;border-radius:var(--radius);padding:10px 16px;cursor:pointer}
+  button.load:hover{background:#0C4A3B}
+  @media(max-width:900px){.tiles{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:760px){h1{font-size:24px}header.top{align-items:flex-start}.updated{text-align:left}}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="sr-only">Painel de conciliação de pagamentos da SECOM: por item, se a SECOM pagou, com processo e data.</p>
+  <header class="top">
+    <div>
+      <p class="eyebrow">Transparência · SECOM</p>
+      <h1>Conciliação de pagamentos</h1>
+      <p class="sub">Cruzamento entre os pedidos e os pagamentos localizados no portal da SECOM.</p>
+    </div>
+    <div class="updated" id="updated">Carregando…</div>
+  </header>
+
+  <div class="notice">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+    <div>Relatório de <b>conciliação (controle interno)</b>. O cruzamento é por <b>veículo + agência + período</b> (o portal não expõe o valor nem o PI), então "sem pagamento localizado" indica que a busca automática não encontrou o pagamento — <b>não confirma, por si só, que não houve pagamento</b>.</div>
+  </div>
+
+  <section class="tiles" id="tiles" hidden>
+    <div class="tile"><div class="k"><span class="dot total"></span>Total de itens</div><div class="v" id="tTotal">0</div></div>
+    <div class="tile"><div class="k"><span class="dot paid"></span>SECOM pagou</div><div class="v" id="tPaid">0</div></div>
+    <div class="tile"><div class="k"><span class="dot pend"></span>Cobrar agência</div><div class="v" id="tPend">0</div></div>
+    <div class="tile"><div class="k"><span class="dot alert"></span>Sem registro</div><div class="v" id="tAlert">0</div></div>
+    <div class="tile"><div class="k"><span class="dot val"></span>Veículos</div><div class="v" id="tVeic">0</div></div>
+  </section>
+
+  <div class="controls" id="controls" hidden>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input type="search" id="q" placeholder="Buscar por veículo, agência, campanha, processo…" aria-label="Buscar">
+    </div>
+    <select id="fAgencia" aria-label="Filtrar por agência"><option value="">Todas as agências</option></select>
+    <select id="fVeiculo" aria-label="Filtrar por veículo"><option value="">Todos os veículos</option></select>
+  </div>
+  <div class="controls" id="controls2" hidden>
+    <div class="seg" role="group" aria-label="Filtrar por situação">
+      <button data-f="all" aria-pressed="true">Todos</button>
+      <button data-f="paid" aria-pressed="false">SECOM pagou</button>
+      <button data-f="pend" aria-pressed="false">Cobrar agência</button>
+      <button data-f="alert" aria-pressed="false">Sem registro</button>
+    </div>
+  </div>
+
+  <p class="count-note" id="countNote" hidden></p>
+
+  <div class="panel">
+    <div class="empty" id="empty">
+      <div class="drop" id="drop">
+        <h3 id="emptyTitle">Carregando o painel…</h3>
+        <p id="emptyMsg">Buscando os dados mais recentes.</p>
+        <button class="load" id="btnLoad" hidden>Carregar relatório manualmente</button>
+        <input type="file" id="file" accept=".xlsx,.xls,.csv,.json" hidden>
+      </div>
+    </div>
+    <div class="tablescroll" hidden id="tableWrap">
+      <table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table>
+    </div>
+  </div>
+
+  <p class="foot" id="foot" hidden>
+    <b>Fonte:</b> rotina de conciliacao (Ordem Cronologica de Pagamentos — SECOM). Os valores de pagamento sao dados publicos de transparencia.
+  </p>
+</div>
+
+<script>
+(function(){
+  var headers=[], rows=[], statusCol=-1, sortCol=-1, sortDir=1, filter="all", generatedAt=null;
+  var $=function(id){return document.getElementById(id)};
+  function norm(s){return String(s==null?"":s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();}
+  function statusClass(v){var n=norm(v);
+    if(!n||n==="-") return "neutral";
+    if(/(sem pagamento|nao localiz|sem registro|nao encontrad)/.test(n)) return "alert";
+    if(/(cobrar|ja pagou|duplicidad)/.test(n)) return "pend";
+    if(/(pago pela secom|pagamento novo|localizad|^pago$|quitad)/.test(n)) return "paid";
+    return "neutral";}
+  function col(name){return headers.indexOf(name);}
+  function isCodeHeader(h){return /(processo|linha|cnpj|numero)/.test(norm(h));}
+  function isValHeader(h){return /valor/.test(norm(h));}
+
+  function counts(){var c={total:rows.length,paid:0,pend:0,alert:0};
+    if(statusCol>=0) rows.forEach(function(r){var k=statusClass(r[statusCol]);if(c[k]!==undefined&&k!=="neutral")c[k]++;});return c;}
+
+  function preencherFiltros(){
+    var iA=col("Agência"), iV=col("Veículo");
+    function fill(sel,i){ if(i<0)return; var vals=Array.from(new Set(rows.map(function(r){return (r[i]||"").trim();}).filter(Boolean))).sort(function(a,b){return a.localeCompare(b,"pt-BR");});
+      vals.forEach(function(v){var o=document.createElement("option");o.value=v;o.textContent=v;sel.appendChild(o);}); }
+    fill($("fAgencia"),iA); fill($("fVeiculo"),iV);
+  }
+
+  function render(updateHead){
+    var c=counts();
+    $("tTotal").textContent=c.total; $("tPaid").textContent=c.paid; $("tPend").textContent=c.pend; $("tAlert").textContent=c.alert;
+    var iV=col("Veículo"); $("tVeic").textContent = iV<0?"—":new Set(rows.map(function(r){return (r[iV]||"").trim();}).filter(Boolean)).size;
+    ["tiles","controls","controls2","foot"].forEach(function(id){$(id).hidden=false;});
+    $("empty").hidden=true; $("tableWrap").hidden=false; $("countNote").hidden=false;
+    var stamp = generatedAt?new Date(generatedAt):null;
+    $("updated").innerHTML = stamp ? ("Atualizado em<br><b>"+stamp.toLocaleDateString("pt-BR")+" "+stamp.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+"</b>") : ("<b>"+rows.length+"</b> itens");
+
+    if(updateHead){var tr=$("thead");tr.innerHTML="";
+      headers.forEach(function(h,i){var th=document.createElement("th");th.textContent=h||("Coluna "+(i+1));
+        var a=document.createElement("span");a.className="arrow";a.id="arr"+i;th.appendChild(a);
+        th.onclick=function(){if(sortCol===i){sortDir=-sortDir;}else{sortCol=i;sortDir=1;}render(false);};tr.appendChild(th);});}
+    headers.forEach(function(_,i){var a=$("arr"+i);if(a)a.textContent=(sortCol===i)?(sortDir>0?"▲":"▼"):"";});
+
+    var q=norm($("q").value), fa=$("fAgencia").value, fv=$("fVeiculo").value;
+    var iA=col("Agência"), iVe=col("Veículo");
+    var view=rows.filter(function(r){
+      if(filter!=="all"){if(statusCol<0)return false;if(statusClass(r[statusCol])!==filter)return false;}
+      if(fa && (r[iA]||"")!==fa) return false;
+      if(fv && (r[iVe]||"")!==fv) return false;
+      if(q){return r.some(function(cx){return norm(cx).indexOf(q)>=0});}
+      return true;});
+    if(sortCol>=0){view=view.slice().sort(function(a,b){var x=a[sortCol],y=b[sortCol];
+      var nx=parseFloat(String(x).replace(/\./g,"").replace(",",".").replace(/[^\d.-]/g,"")), ny=parseFloat(String(y).replace(/\./g,"").replace(",",".").replace(/[^\d.-]/g,""));
+      if(!isNaN(nx)&&!isNaN(ny)) return (nx-ny)*sortDir;
+      return String(x).localeCompare(String(y),"pt-BR")*sortDir;});}
+
+    var tb=$("tbody");tb.innerHTML="";
+    view.forEach(function(r){var tr=document.createElement("tr");
+      headers.forEach(function(h,i){var td=document.createElement("td");
+        if(i===statusCol){var cls=statusClass(r[i]);var span=document.createElement("span");span.className="pill "+cls;
+          span.innerHTML='<span class="dot '+(cls==="neutral"?"":cls)+'"></span>'+(r[i]||"—");td.appendChild(span);}
+        else{td.textContent=(r[i]===""||r[i]==null)?"—":r[i];
+          if(isValHeader(h))td.className="num"; else if(isCodeHeader(h))td.className="code";}
+        tr.appendChild(td);});tb.appendChild(tr);});
+    $("countNote").textContent=view.length===rows.length?("Mostrando todos os "+rows.length+" itens."):("Mostrando "+view.length+" de "+rows.length+" itens.");
+  }
+
+  function setData(h,r){headers=h;rows=r;statusCol=col("Situação");if(statusCol<0)statusCol=col("SECOM pagou?");preencherFiltros();render(true);}
+  function fromJson(o){ if(Array.isArray(o)){var hs=Object.keys(o[0]||{});generatedAt=null;setData(hs,o.map(function(x){return hs.map(function(k){return x[k]==null?"":x[k]})}));return;} generatedAt=o.generatedAt||null;setData(o.headers||[],o.rows||[]); }
+  function fromWorkbook(data){var wb=XLSX.read(data,{type:"array",cellDates:false});
+    var aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""});
+    var s=0;while(s<aoa.length&&aoa[s].every(function(c){return norm(c)===""}))s++;
+    var hs=(aoa[s]||[]).map(function(c){return String(c).trim()});var rs=[];
+    for(var r=s+1;r<aoa.length;r++){var row=aoa[r];if(row.every(function(c){return norm(c)===""}))continue;while(row.length<hs.length)row.push("");rs.push(row);}
+    generatedAt=null;setData(hs,rs);}
+
+  function showManual(msg){$("emptyTitle").textContent="Nao foi possivel carregar automaticamente";$("emptyMsg").textContent=msg;$("btnLoad").hidden=false;$("empty").hidden=false;$("tableWrap").hidden=true;$("updated").textContent="";}
+
+  fetch("dados.json",{cache:"no-store"}).then(function(res){if(!res.ok)throw new Error(res.status);return res.json();})
+    .then(fromJson)
+    .catch(function(){ showManual("Abra a pagina pelo link publicado. Para testar no seu computador, carregue o relatorio manualmente."); });
+
+  $("btnLoad").onclick=function(){$("file").click();};
+  $("file").onchange=function(e){var f=e.target.files[0];if(!f)return;var fr=new FileReader();
+    fr.onload=function(ev){try{ if(/\.json$/i.test(f.name)) fromJson(JSON.parse(new TextDecoder().decode(ev.target.result))); else fromWorkbook(new Uint8Array(ev.target.result)); }catch(err){alert("Nao consegui ler o arquivo: "+err.message);}};fr.readAsArrayBuffer(f);};
+  $("q").oninput=function(){render(false);};
+  $("fAgencia").onchange=$("fVeiculo").onchange=function(){render(false);};
+  document.querySelectorAll(".seg button").forEach(function(b){b.onclick=function(){filter=b.dataset.f;
+    document.querySelectorAll(".seg button").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});render(false);};});
+})();
+</script>
+</body>
+</html>
